@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MapStart HK</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>tailwind.config={theme:{extend:{fontFamily:{sans:['Inter','sans-serif']},colors:{brand:{50:'#f0fdf4',100:'#dcfce7',200:'#bbf7d0',300:'#86efac',400:'#4ade80',500:'#22c55e',600:'#16a34a',700:'#15803d',800:'#166534',900:'#14532d'}}}}}}</script>
+<style>
+body{font-family:'Inter',sans-serif;margin:0}::selection{background:#bbf7d0;color:#14532d}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-track{background:#f1f5f9}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px}
+.fade-in{animation:fi .5s ease-out}@keyframes fi{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes lp{0%,100%{opacity:1}50%{opacity:.4}}.live-dot{animation:lp 1.5s ease-in-out infinite}
+.face-card{cursor:pointer;transition:all .2s}.face-card:hover{transform:translateY(-2px);box-shadow:0 8px 25px -5px rgba(0,0,0,.1)}
+.lang-on{background:#0f172a;color:#fff}.sec-on{background:#0f172a;color:#fff;border-color:#0f172a}
+.toast-in{animation:ti .4s ease-out}@keyframes ti{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes flashGreen{0%{color:#16a34a;transform:scale(1.06)}100%{color:inherit;transform:scale(1)}}.flash-val{animation:flashGreen .7s ease-out}
+@keyframes flashRed{0%{color:#ef4444;transform:scale(1.06)}100%{color:inherit;transform:scale(1)}}.flash-val-down{animation:flashRed .7s ease-out}
+@keyframes typing{0%{opacity:.2}50%{opacity:1}100%{opacity:.2}}.typing-dot{animation:typing 1.2s ease-in-out infinite}
+.typing-dot:nth-child(2){animation-delay:.2s}.typing-dot:nth-child(3){animation-delay:.4s}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}.msg-in{animation:msgIn .3s ease-out}
+.modal-overlay{background:rgba(15,23,42,.6);backdrop-filter:blur(4px)}
+@keyframes modalIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}.modal-in{animation:modalIn .25s ease-out}
+@keyframes newPulse{0%,100%{box-shadow:0 0 0 0 rgba(34,197,94,.3)}50%{box-shadow:0 0 0 6px rgba(34,197,94,0)}}.new-pulse{animation:newPulse 2s ease-in-out 3}
+</style>
+</head>
+<body class="bg-white text-slate-900 antialiased">
+<div id="toasts" class="fixed top-20 right-6 z-[9999] flex flex-col gap-3"></div>
+
+<!-- FOUNDER PORTAL MODAL -->
+<div id="adminModal" class="fixed inset-0 z-[9998] hidden">
+  <div class="modal-overlay absolute inset-0" onclick="closeAdmin()"></div>
+  <div class="absolute inset-4 md:inset-x-[10%] md:inset-y-[3%] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col modal-in">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 flex-shrink-0">
+      <div class="flex items-center gap-3"><div class="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center"><iconify-icon icon="lucide:shield-check" width="16" class="text-white"></iconify-icon></div><div><h3 class="text-sm font-semibold">Founder Portal</h3><p class="text-[10px] text-slate-400">Application Management &amp; Publishing</p></div></div>
+      <button onclick="closeAdmin()" class="w-8 h-8 rounded-lg hover:bg-slate-200 flex items-center justify-center transition-colors"><iconify-icon icon="lucide:x" width="16" class="text-slate-500"></iconify-icon></button>
+    </div>
+    <div id="adminLogin" class="flex-1 flex items-center justify-center p-8">
+      <div class="max-w-sm w-full"><div class="text-center mb-6"><div class="w-14 h-14 bg-slate-100 rounded-xl flex items-center justify-center mx-auto mb-3"><iconify-icon icon="lucide:lock" width="22" class="text-slate-500"></iconify-icon></div><h4 class="text-lg font-semibold mb-1">Authentication Required</h4><p class="text-xs text-slate-400">Enter the founder access code.</p></div>
+      <form onsubmit="adminAuth(event)" class="space-y-4"><input id="adminPwd" type="password" placeholder="Access code" class="w-full text-sm border border-slate-200 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-slate-300 text-center tracking-widest" autocomplete="off"><button type="submit" class="w-full bg-slate-900 text-white text-sm font-medium py-3 rounded-lg hover:bg-slate-800">Access Portal</button></form>
+      <p id="adminErr" class="text-xs text-rose-500 text-center mt-2 hidden">Invalid access code.</p></div>
+    </div>
+    <div id="adminDash" class="flex-1 overflow-y-auto p-6 hidden">
+      <div class="flex flex-col md:flex-row md:items-center justify-between mb-4 gap-3">
+        <div><p class="text-sm font-semibold">Applications</p><p class="text-xs text-slate-400" id="appCount">0</p></div>
+        <div class="flex items-center gap-2 flex-wrap"><button onclick="exportApps()" class="text-xs font-medium text-slate-600 border border-slate-200 px-3 py-2 rounded-lg hover:bg-slate-50 flex items-center gap-1"><iconify-icon icon="lucide:download" width="13"></iconify-icon>Export CSV</button><button onclick="clearApps()" class="text-xs font-medium text-rose-600 border border-rose-200 px-3 py-2 rounded-lg hover:bg-rose-50 flex items-center gap-1"><iconify-icon icon="lucide:trash-2" width="13"></iconify-icon>Clear All</button></div>
+      </div>
+      <div class="mb-4 p-3 bg-brand-50 border border-brand-200 rounded-lg text-xs text-brand-800"><iconify-icon icon="lucide:zap" width="12" class="inline mr-1"></iconify-icon> <strong>Approve &amp; Add to Map</strong> publishes the company to the live map and directory instantly. Approved companies persist across page reloads.</div>
+      <div id="appTable" class="space-y-3"></div>
+      <div id="appEmpty" class="text-center py-16 hidden"><iconify-icon icon="lucide:inbox" width="40" class="text-slate-300 mx-auto block mb-3"></iconify-icon><p class="text-sm text-slate-400">No applications yet.</p></div>
+    </div>
+  </div>
+</div>
+
+<nav class="fixed top-0 left-0 right-0 z-50 h-16 border-b border-slate-100 bg-white/80 backdrop-blur-md">
+<div class="max-w-7xl mx-auto h-full px-6 flex items-center justify-between">
+<a href="#" class="flex items-center gap-2"><div class="w-8 h-8 bg-brand-600 rounded-lg flex items-center justify-center"><iconify-icon icon="lucide:map-pin" class="text-white" width="18"></iconify-icon></div><span class="text-sm font-semibold">MapStart <span class="text-brand-600">HK</span></span></a>
+<div class="hidden md:flex items-center gap-7"><a href="#map-section" class="text-sm text-slate-500 hover:text-slate-900">Map</a><a href="#directory" class="text-sm text-slate-500 hover:text-slate-900">Directory</a><a href="#dashboard" class="text-sm text-slate-500 hover:text-slate-900">Dashboard</a><a href="#advisor" class="text-sm text-slate-500 hover:text-slate-900">AI Advisor</a><a href="#apply" class="text-sm text-brand-600 font-medium">Apply</a></div>
+<div class="flex items-center gap-3"><div class="flex bg-slate-100 rounded-full p-0.5"><button id="btnEN" onclick="setLang('en')" class="lang-on text-xs font-medium px-3 py-1.5 rounded-full transition-all">EN</button><button id="btnZH" onclick="setLang('zh')" class="text-xs font-medium text-slate-500 px-3 py-1.5 rounded-full transition-all">繁中</button></div></div>
+</div>
+</nav>
+
+<section class="relative pt-32 md:pt-40 pb-20 overflow-hidden">
+<div class="absolute inset-0 -z-10"><div class="absolute top-20 left-1/4 w-96 h-96 bg-brand-200/30 rounded-full blur-3xl"></div></div>
+<div class="max-w-7xl mx-auto px-6"><div class="max-w-3xl">
+<div class="flex items-center gap-2 mb-6"><span class="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-full px-3 py-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 live-dot inline-block mr-1"></span>LIVE</span><span id="newBadge" class="hidden text-xs font-medium text-brand-700 bg-brand-50 border border-brand-200 rounded-full px-3 py-1"><iconify-icon icon="lucide:sparkles" width="12" class="inline mr-0.5"></iconify-icon><span id="newBadgeN">0</span> new approved</span></div>
+<h1 class="text-4xl md:text-6xl font-semibold tracking-tight leading-[1.1] mb-6">MapStart <span class="text-brand-600">HK</span><br><span class="text-slate-400">Dual-Sided Discovery</span><br>& Gap Analyzer</h1>
+<p class="text-lg text-slate-500 leading-relaxed mb-8 max-w-2xl">An integrated geospatial open-data platform to accelerate digital visibility for new businesses while providing critical predictive indicators for future entrepreneurs across Hong Kong.</p>
+<div class="flex gap-4"><a href="#map-section" class="inline-flex items-center gap-2 bg-slate-900 text-white text-sm font-medium px-7 py-3.5 rounded-lg hover:bg-slate-800"><iconify-icon icon="lucide:map" width="16"></iconify-icon>Explore Map</a><a href="#apply" class="inline-flex items-center gap-2 bg-brand-600 text-white text-sm font-medium px-7 py-3.5 rounded-lg hover:bg-brand-700"><iconify-icon icon="lucide:plus-circle" width="16"></iconify-icon>Apply to Be Featured</a></div>
+</div>
+<div class="grid md:grid-cols-2 gap-6 mt-16">
+<div onclick="setMode('discovery');document.getElementById('map-section').scrollIntoView({behavior:'smooth'})" class="face-card p-8 rounded-xl border-2 border-brand-200 bg-brand-50/30"><div class="flex items-center gap-2 mb-4"><div class="w-10 h-10 bg-brand-100 rounded-lg flex items-center justify-center"><iconify-icon icon="lucide:search" width="20" class="text-brand-700"></iconify-icon></div><span class="text-[10px] font-semibold text-brand-600 bg-brand-100 px-2 py-0.5 rounded-md uppercase">Click to activate</span></div><h3 class="text-lg font-semibold mb-2">The Discovery Face</h3><p class="text-sm text-slate-500 leading-relaxed mb-4">Consumer & B2B Procurement — Localized directory placing newly registered startups onto an interactive map for instant discovery and client traction.</p><div class="mt-3 text-xs font-medium text-brand-600 flex items-center gap-1"><iconify-icon icon="lucide:arrow-right" width="14"></iconify-icon>Go to Map</div></div>
+<div onclick="setMode('intelligence');document.getElementById('dashboard').scrollIntoView({behavior:'smooth'})" class="face-card p-8 rounded-xl border-2 border-rose-200 bg-rose-50/30"><div class="flex items-center gap-2 mb-4"><div class="w-10 h-10 bg-rose-100 rounded-lg flex items-center justify-center"><iconify-icon icon="lucide:brain" width="20" class="text-rose-700"></iconify-icon></div><span class="text-[10px] font-semibold text-rose-600 bg-rose-100 px-2 py-0.5 rounded-md uppercase">Click to activate</span></div><h3 class="text-lg font-semibold mb-2">The Intelligence Face</h3><p class="text-sm text-slate-500 leading-relaxed mb-4">Aspiring Entrepreneurs — Proactive diagnostic utility projecting saturation statistics against real estate indicators to identify market gaps before investing capital.</p><div class="mt-3 text-xs font-medium text-rose-600 flex items-center gap-1"><iconify-icon icon="lucide:arrow-right" width="14"></iconify-icon>Analyze Gaps</div></div>
+</div></div>
+</section>
+
+<section id="map-section" class="py-24 bg-slate-50">
+<div class="max-w-7xl mx-auto px-6">
+<div class="mb-10"><span class="text-xs font-medium text-brand-600 uppercase tracking-widest">INTERACTIVE MAP ENGINE</span><h2 class="text-3xl font-semibold tracking-tight mt-2">Hong Kong Business Map</h2><p class="text-xs text-slate-400 mt-1" id="mapCount">--</p></div>
+<div class="grid lg:grid-cols-[1fr_300px] gap-6">
+<div class="relative rounded-xl overflow-hidden border border-slate-200 shadow-sm" style="height:560px"><div id="map" style="width:100%;height:100%"></div><div class="absolute top-4 left-4 z-[1000] bg-white/90 backdrop-blur-sm rounded-lg px-3 py-2 text-xs font-medium text-slate-700 border border-slate-200 shadow-sm"><span id="modeTxt">Discovery Mode</span></div></div>
+<div class="space-y-3 overflow-y-auto" style="max-height:560px">
+<div class="bg-white rounded-xl border border-slate-100 p-4"><h4 class="text-xs font-semibold text-slate-600 mb-2">Sector</h4><div id="secBtns" class="flex flex-wrap gap-1.5"></div></div>
+<div class="bg-white rounded-xl border border-slate-100 p-4"><h4 class="text-xs font-semibold text-slate-600 mb-2">Founded Year</h4><div id="yrBtns" class="flex flex-wrap gap-1.5"></div></div>
+<div class="bg-white rounded-xl border border-slate-100 p-4"><h4 class="text-xs font-semibold text-slate-600 mb-2">District</h4><select id="distFilter" onchange="applyFilters()" class="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-200"><option value="all">All Districts</option></select></div>
+<div class="bg-white rounded-xl border border-slate-100 p-4"><h4 class="text-xs font-semibold text-slate-600 mb-2">Verification</h4><div id="verBtns" class="flex flex-wrap gap-1.5"></div></div>
+<div class="bg-white rounded-xl border border-slate-100 p-4"><h4 class="text-xs font-semibold text-slate-600 mb-2">District Summary</h4><div id="distSt" class="space-y-2 text-xs"></div></div>
+<div class="bg-white rounded-xl border border-slate-100 p-4"><h4 class="text-xs font-semibold text-slate-600 mb-2">Quick Search</h4><input id="sbox" type="text" placeholder="Search companies..." oninput="doS(this.value)" class="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-200"><div id="sres" class="mt-2 space-y-1 max-h-32 overflow-y-auto hidden"></div></div>
+</div></div></div>
+</section>
+
+<section id="directory" class="py-24">
+<div class="max-w-7xl mx-auto px-6">
+<div class="mb-10"><span class="text-xs font-medium text-brand-600 uppercase tracking-widest">SMART DIRECTORY</span><h2 class="text-3xl font-semibold tracking-tight mt-2">Business Directory</h2></div>
+<div class="flex justify-end mb-6"><select id="sortSel" onchange="renderDir()" class="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-200"><option value="nm">Name</option><option value="sc">Sector</option><option value="dt">District</option><option value="yrD">Year (New)</option><option value="yrA">Year (Old)</option></select></div>
+<div id="dGrid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+<div class="text-center mt-8"><button id="moreB" onclick="moreDir()" class="text-sm font-medium text-slate-600 border border-slate-200 px-6 py-2.5 rounded-lg hover:bg-slate-50">Load More</button></div>
+</div>
+</section>
+
+<section id="dashboard" class="py-24 bg-slate-50">
+<div class="max-w-7xl mx-auto px-6">
+<div class="flex flex-col md:flex-row md:items-end md:justify-between mb-8">
+<div><span class="text-xs font-medium text-brand-600 uppercase tracking-widest">ECONOMIC DASHBOARD</span><div class="flex items-center gap-3 mt-2"><h2 class="text-3xl font-semibold tracking-tight">Rent and Vacancy Lookup</h2><span class="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-full px-3 py-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 live-dot inline-block"></span>LIVE</span></div><p class="text-xs text-slate-400 mt-1">Grade B/C office &middot; HKD/sq ft/mo &middot; <span id="liveTS">Initializing...</span></p></div>
+<div class="flex items-center gap-3 mt-4 md:mt-0"><label class="text-xs font-medium text-slate-500">District:</label><select id="distSel" onchange="updateD(this.value)" class="text-sm font-medium border border-slate-200 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-200 min-w-[160px]"></select></div>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+<div class="bg-white rounded-xl border border-slate-100 p-5"><p class="text-xs text-slate-400 mb-1">Avg Rent</p><p id="oR" class="text-2xl font-semibold">--</p><p class="text-xs text-slate-400">HKD/sq ft/mo</p><p id="oRT" class="text-xs font-medium mt-1">--</p></div>
+<div class="bg-white rounded-xl border border-slate-100 p-5"><p class="text-xs text-slate-400 mb-1">Vacancy Rate</p><p id="oV" class="text-2xl font-semibold">--</p><p class="text-xs text-slate-400">%</p><p id="oVT" class="text-xs font-medium mt-1">--</p></div>
+<div class="bg-white rounded-xl border border-slate-100 p-5"><p class="text-xs text-slate-400 mb-1">Startup Density</p><p id="oD" class="text-2xl font-semibold">--</p><p class="text-xs text-slate-400">registered</p><p id="oDS" class="text-xs font-medium mt-1">--</p></div>
+<div class="bg-white rounded-xl border border-slate-100 p-5"><p class="text-xs text-slate-400 mb-1">Affordability</p><p id="oA" class="text-2xl font-semibold">--</p><p class="text-xs text-slate-400">vs avg</p><p id="oAN" class="text-xs text-slate-400 mt-1">--</p></div>
+</div>
+<div class="grid md:grid-cols-2 gap-4 mb-6">
+<div class="bg-white rounded-xl border border-slate-100 p-5"><h4 class="text-xs font-semibold text-slate-600 mb-3">Rental Trend</h4><div style="position:relative;height:130px"><canvas id="rC"></canvas></div></div>
+<div class="bg-white rounded-xl border border-slate-100 p-5"><h4 class="text-xs font-semibold text-slate-600 mb-3">Vacancy Trend</h4><div style="position:relative;height:130px"><canvas id="vC"></canvas></div></div>
+</div>
+<div id="vCard" class="rounded-xl border-2 border-brand-200 bg-brand-50/30 p-6">
+<div class="flex items-start gap-4"><div class="w-12 h-12 rounded-xl bg-brand-100 flex items-center justify-center flex-shrink-0"><iconify-icon icon="lucide:thumbs-up" width="22" class="text-brand-700"></iconify-icon></div>
+<div class="flex-1"><div class="flex items-center gap-2 mb-1"><h3 id="vTi" class="text-lg font-semibold">--</h3><span id="vBa" class="text-[10px] font-semibold text-brand-700 bg-brand-100 px-2 py-0.5 rounded-md uppercase">--</span></div>
+<p id="vDe" class="text-sm text-slate-600 leading-relaxed mb-4">--</p>
+<div class="grid md:grid-cols-3 gap-3 mb-4"><div class="bg-white rounded-lg p-3 border border-slate-100"><p class="text-[10px] text-slate-400 uppercase mb-1">Best For</p><p id="vBf" class="text-xs font-medium">--</p></div><div class="bg-white rounded-lg p-3 border border-slate-100"><p class="text-[10px] text-slate-400 uppercase mb-1">Risk</p><p id="vRi" class="text-xs font-medium">--</p></div><div class="bg-white rounded-lg p-3 border border-slate-100"><p class="text-[10px] text-slate-400 uppercase mb-1">Tip</p><p id="vTi2" class="text-xs font-medium">--</p></div></div>
+<p class="text-xs text-slate-400 mb-2">Alternatives:</p><div id="vAl" class="flex flex-wrap gap-2"></div>
+</div></div></div>
+</div>
+</section>
+
+<section id="advisor" class="py-24">
+<div class="max-w-7xl mx-auto px-6">
+<div class="mb-10"><span class="text-xs font-medium text-brand-600 uppercase tracking-widest">AI BUSINESS ADVISOR</span><div class="flex items-center gap-3 mt-2"><h2 class="text-3xl font-semibold tracking-tight">Entrepreneur Inquiry Assistant</h2><span class="inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 bg-brand-50 border border-brand-200 rounded-full px-3 py-1"><span class="w-1.5 h-1.5 rounded-full bg-brand-500 live-dot inline-block"></span>Online</span></div></div>
+<div class="grid lg:grid-cols-[1fr_300px] gap-6">
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col" style="height:520px">
+<div class="px-5 py-3 border-b border-slate-100 flex items-center gap-3 bg-slate-50/50"><div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center"><iconify-icon icon="lucide:bot" width="16" class="text-white"></iconify-icon></div><div><p class="text-sm font-semibold">MapStart Advisor</p><p class="text-[10px] text-slate-400">HK Business Knowledge Engine</p></div></div>
+<div id="chatMsgs" class="flex-1 overflow-y-auto px-5 py-4 space-y-4"></div>
+<div id="chatTyping" class="hidden px-5 py-2"><div class="flex items-center gap-2"><div class="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center"><iconify-icon icon="lucide:bot" width="12" class="text-brand-600"></iconify-icon></div><div class="bg-slate-100 rounded-xl px-4 py-2 flex items-center gap-1.5"><span class="typing-dot w-1.5 h-1.5 rounded-full bg-slate-400 inline-block"></span><span class="typing-dot w-1.5 h-1.5 rounded-full bg-slate-400 inline-block"></span><span class="typing-dot w-1.5 h-1.5 rounded-full bg-slate-400 inline-block"></span></div></div></div>
+<div class="px-5 py-3 border-t border-slate-100"><form id="chatForm" onsubmit="sendChat(event)" class="flex items-center gap-3"><input id="chatInput" type="text" placeholder="Ask about HK business..." class="flex-1 text-sm border border-slate-200 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-200" autocomplete="off"><button type="submit" class="w-10 h-10 rounded-lg bg-brand-600 hover:bg-brand-700 flex items-center justify-center transition-colors flex-shrink-0"><iconify-icon icon="lucide:send" width="16" class="text-white"></iconify-icon></button></form></div>
+</div>
+<div class="space-y-4">
+<div class="bg-white rounded-xl border border-slate-100 p-4"><h4 class="text-xs font-semibold text-slate-600 mb-3">Quick Questions</h4><div class="space-y-2">
+<button onclick="askQ(this.textContent)" class="w-full text-left text-xs text-slate-600 bg-slate-50 hover:bg-brand-50 hover:text-brand-700 border border-slate-100 hover:border-brand-200 rounded-lg px-3 py-2.5 transition-all">How do I register a company?</button>
+<button onclick="askQ(this.textContent)" class="w-full text-left text-xs text-slate-600 bg-slate-50 hover:bg-brand-50 hover:text-brand-700 border border-slate-100 hover:border-brand-200 rounded-lg px-3 py-2.5 transition-all">What grants are available?</button>
+<button onclick="askQ(this.textContent)" class="w-full text-left text-xs text-slate-600 bg-slate-50 hover:bg-brand-50 hover:text-brand-700 border border-slate-100 hover:border-brand-200 rounded-lg px-3 py-2.5 transition-all">Best district for a tech startup?</button>
+</div></div>
+<div class="bg-brand-50 rounded-xl border border-brand-200 p-4"><p class="text-[11px] text-brand-800 leading-relaxed">General information only. Not professional advice.</p></div>
+</div></div></div>
+</section>
+
+<section id="apply" class="py-24">
+<div class="max-w-7xl mx-auto px-6">
+<div class="grid lg:grid-cols-2 gap-12 items-start">
+<div><h2 class="text-3xl font-semibold tracking-tight mb-4">Apply to Be Featured</h2><p class="text-sm text-slate-500 mb-6">Get discovered by thousands of potential clients and partners across Hong Kong.</p>
+<div class="bg-brand-50 border border-brand-200 rounded-xl p-5 mt-4"><div class="flex items-start gap-3"><iconify-icon icon="lucide:zap" width="20" class="text-brand-600 mt-0.5"></iconify-icon><div><p class="text-xs font-semibold text-brand-700 mb-1">Auto-publish on approval</p><p class="text-xs text-brand-600">Once the founder approves your application, your company will automatically appear on the live map and directory. Submissions are emailed to kwongaliegeiyi@gmail.com.</p></div></div></div>
+</div>
+<div class="bg-white rounded-xl border border-slate-200 p-8 shadow-sm">
+<form id="aF" onsubmit="subA(event)" class="space-y-5">
+<input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off">
+<input type="hidden" name="_subject" value="MapStart HK - New Application">
+<div id="formProg" class="hidden mb-4"><div class="flex items-center gap-3"><div class="w-5 h-5 border-2 border-brand-600 border-t-transparent rounded-full animate-spin"></div><p class="text-sm text-slate-500">Submitting...</p></div></div>
+<div class="grid grid-cols-2 gap-4"><div><label class="block text-xs font-medium text-slate-600 mb-1">Company Name *</label><input name="cn" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-200"></div><div><label class="block text-xs font-medium text-slate-600 mb-1">Founder *</label><input name="fn" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-200"></div></div>
+<div class="grid grid-cols-2 gap-4"><div><label class="block text-xs font-medium text-slate-600 mb-1">Email *</label><input name="em" type="email" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-200"></div><div><label class="block text-xs font-medium text-slate-600 mb-1">Year *</label><input name="yr" type="number" min="2000" max="2025" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-200"></div></div>
+<div class="grid grid-cols-2 gap-4"><div><label class="block text-xs font-medium text-slate-600 mb-1">Sector *</label><select name="sc" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-200"><option value="">Select</option><option>Tech</option><option>Fintech</option><option>E-commerce</option><option>F&B</option><option>HealthTech</option><option>Creative</option><option>Logistics</option><option>PropTech</option><option>EdTech</option></select></div><div><label class="block text-xs font-medium text-slate-600 mb-1">District *</label><select name="di" required id="aDist" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-200"><option value="">Select</option></select></div></div>
+<div><label class="block text-xs font-medium text-slate-600 mb-1">Address *</label><input name="ad" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-200"></div>
+<div><label class="block text-xs font-medium text-slate-600 mb-1">Description *</label><textarea name="de" rows="3" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-200 resize-none"></textarea></div>
+<button id="subBtn" type="submit" class="w-full bg-slate-900 text-white text-sm font-medium py-3 rounded-lg hover:bg-slate-800 flex items-center justify-center gap-2"><iconify-icon icon="lucide:send" width="14"></iconify-icon>Submit Application</button>
+</form>
+<div id="aOk" class="hidden text-center py-8"><div class="w-16 h-16 bg-brand-50 rounded-full flex items-center justify-center mx-auto mb-4"><iconify-icon icon="lucide:check-circle-2" width="28" class="text-brand-600"></iconify-icon></div><h3 class="text-lg font-semibold mb-2">Application Submitted!</h3><p class="text-sm text-slate-500 mb-1">Your application has been forwarded to the founder.</p><p class="text-xs text-slate-400">Once approved, your company will automatically appear on the live map and directory.</p></div>
+</div></div></div>
+</section>
+
+<footer class="py-10 border-t border-slate-100">
+<div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-4">
+<p class="text-xs text-slate-400">2025 MapStart HK | Founder: Kwong Gei Yi Galie</p>
+<button onclick="openAdmin()" class="text-xs text-slate-300 hover:text-slate-500 transition-colors flex items-center gap-1.5"><iconify-icon icon="lucide:shield" width="12"></iconify-icon>Founder Portal</button>
+</div>
+</footer>
+
+<script>
+/* ====== COMPANY DATA ====== */
+var SU=[
+{id:1,nm:"Klook",sc:"Tech",dt:"Tsim Sha Tsui",la:22.2979,ln:114.1665,ds:"Travel experiences and activities booking platform across Asia-Pacific",v:true,ad:"Cameron House, TST",yr:2014,fo:"Eric Gnock Fah & Ethan Lin"},
+{id:2,nm:"Lalamove",sc:"Logistics",dt:"Kwun Tong",la:22.3235,ln:114.2258,ds:"On-demand same-day delivery and logistics across 11 markets",v:true,ad:"K Wah Centre, Kwun Tong",yr:2013,fo:"Shing Chow"},
+{id:3,nm:"SenseTime",sc:"Tech",dt:"Sha Tin",la:22.4270,ln:114.2105,ds:"AI and computer vision for face recognition and autonomous driving",v:true,ad:"HKSTP, Sha Tin",yr:2014,fo:"Tang Xiaoou"},
+{id:4,nm:"GoGoX",sc:"Logistics",dt:"Kwun Tong",la:22.3220,ln:114.2265,ds:"On-demand van and truck hiring platform for freight",v:true,ad:"K Wah Centre, Kwun Tong",yr:2013,fo:"Steven Lam"},
+{id:5,nm:"Casetify",sc:"E-commerce",dt:"Kwun Tong",la:22.3208,ln:114.2218,ds:"Custom tech-lifestyle accessories and phone cases sold globally",v:true,ad:"Manhattan Centre, Kwun Tong",yr:2011,fo:"Ronald Yeung"},
+{id:6,nm:"Shopline",sc:"Tech",dt:"Kwun Tong",la:22.3228,ln:114.2245,ds:"E-commerce SaaS platform for SMEs across Asia",v:true,ad:"One Kowloon, Kwun Tong",yr:2013,fo:"Fiona Lau & Raymond Yiu"},
+{id:7,nm:"AfterShip",sc:"Tech",dt:"Tsim Sha Tsui",la:22.2965,ln:114.1672,ds:"Post-purchase tracking and notification SaaS for online retailers",v:true,ad:"Cameron House, TST",yr:2012,fo:"Teddy Chan & Andrew Chan"},
+{id:8,nm:"Snapask",sc:"EdTech",dt:"Sha Tin",la:22.4262,ln:114.2095,ds:"On-demand tutoring app connecting students with tutors instantly",v:true,ad:"HKSTP, Sha Tin",yr:2017,fo:"Timothy Yu"},
+{id:9,nm:"Dayta AI",sc:"Tech",dt:"Sha Tin",la:22.4278,ln:114.2118,ds:"AI-powered retail analytics for customer behaviour insights",v:true,ad:"HKSTP, Sha Tin",yr:2018,fo:"Symond Cheung"},
+{id:10,nm:"9GAG",sc:"Creative",dt:"Wong Chuk Hang",la:22.2492,ln:114.1728,ds:"Social entertainment platform with 200M+ global users",v:true,ad:"Exchange Tower, WCH",yr:2008,fo:"Ray Chan, Chris Chan & Brian Yu"},
+{id:11,nm:"Oursky",sc:"Tech",dt:"Wong Chuk Hang",la:22.2485,ln:114.1735,ds:"Software development studio for web, mobile, and cloud-native apps",v:true,ad:"Exchange Tower, WCH",yr:2008,fo:"Ben Cheng & Rick Mak"},
+{id:12,nm:"Floship",sc:"Logistics",dt:"Kwun Tong",la:22.3205,ln:114.2225,ds:"Cross-border e-commerce fulfilment and logistics",v:true,ad:"Kitec, Kwun Tong",yr:2015,fo:"Joshua Bullock"},
+{id:13,nm:"SmartMore",sc:"Tech",dt:"Kwun Tong",la:22.3212,ln:114.2235,ds:"AI-powered smart manufacturing quality inspection",v:true,ad:"K Wah Centre, Kwun Tong",yr:2019,fo:"Jia Junyao"},
+{id:14,nm:"Fano Labs",sc:"Tech",dt:"Causeway Bay",la:22.2805,ln:114.1855,ds:"NLP and speech recognition AI for multilingual customer service",v:true,ad:"Times Square, CWB",yr:2015,fo:"Miles Wen"},
+{id:15,nm:"Airwallex",sc:"Fintech",dt:"Central",la:22.2838,ln:114.1578,ds:"Cross-border payments and banking infrastructure for global businesses",v:true,ad:"Two IFC, Central",yr:2015,fo:"Jack Zhang, Max Li & Jacob Zhang"},
+{id:16,nm:"ZA Bank",sc:"Fintech",dt:"Central",la:22.2815,ln:114.1555,ds:"Hong Kong first virtual bank offering 24/7 digital banking",v:true,ad:"Two IFC, Central",yr:2020,fo:"Ronald Iu"},
+{id:17,nm:"Bowtie",sc:"Fintech",dt:"Central",la:22.2828,ln:114.1568,ds:"First virtual life insurance company licensed under IIA",v:true,ad:"Two IFC, Central",yr:2018,fo:"Vincent Tsang"},
+{id:18,nm:"OneDegree",sc:"Fintech",dt:"Central",la:22.2835,ln:114.1575,ds:"Digital insurance platform for property and pet insurance",v:true,ad:"Nexxus Building, Central",yr:2018,fo:"Alex Leung"},
+{id:19,nm:"Neat",sc:"Fintech",dt:"Central",la:22.2810,ln:114.1585,ds:"Neobank for SMEs with multi-currency accounts and corporate cards",v:true,ad:"One IFC, Central",yr:2015,fo:"David Rosa"},
+{id:20,nm:"Quantifeed",sc:"Fintech",dt:"Admiralty",la:22.2795,ln:114.1645,ds:"Digital wealth management and robo-advisory platform",v:true,ad:"Three Pacific Place",yr:2015,fo:"Alex Ypsilanti"},
+{id:21,nm:"WeLab",sc:"Fintech",dt:"North Point",la:22.2958,ln:114.2108,ds:"Digital lending platform and virtual bank operator",v:true,ad:"K Wah Centre, North Point",yr:2013,fo:"Simon Loong"},
+{id:22,nm:"Prenetics",sc:"HealthTech",dt:"Wong Chuk Hang",la:22.2498,ln:114.1735,ds:"Genomics and preventive health; operator of CircleDNA",v:true,ad:"Exchange Tower, WCH",yr:2009,fo:"Danny Yeung"},
+{id:23,nm:"Sanomics",sc:"HealthTech",dt:"Kwun Tong",la:22.3198,ln:114.2215,ds:"Next-generation sequencing and genomic testing for cancer",v:true,ad:"Kitec, Kwun Tong",yr:2016,fo:"Yuan Weibiao"},
+{id:24,nm:"Time Medical",sc:"HealthTech",dt:"Sha Tin",la:22.4265,ln:114.2088,ds:"Portable MRI using high-temperature superconducting magnets",v:true,ad:"HKSTP, Sha Tin",yr:2017,fo:"Yau Jason"},
+{id:25,nm:"Spacious",sc:"PropTech",dt:"Central",la:22.2820,ln:114.1550,ds:"Commercial real estate search platform for HK office space",v:true,ad:"Central",yr:2013,fo:"Asif Ghafoor"},
+{id:26,nm:"Squarefoot",sc:"PropTech",dt:"Central",la:22.2812,ln:114.1548,ds:"Commercial and residential property search engine for HK",v:true,ad:"Central",yr:2012,fo:"Kevin Chen"},
+{id:27,nm:"% Arabica HK",sc:"F&B",dt:"Wan Chai",la:22.2795,ln:114.1755,ds:"Kyoto-origin specialty coffee brand with multiple HK locations",v:true,ad:"77 Star Street, Wan Chai",yr:2017,fo:"Kenneth Shu"},
+{id:28,nm:"NOC Coffee Co",sc:"F&B",dt:"Sheung Wan",la:22.2875,ln:114.1508,ds:"Industrial-chic specialty coffee roaster and cafe",v:true,ad:"16 Sai Street, Sheung Wan",yr:2015,fo:"Ken Lo"},
+{id:29,nm:"Coffee Academics",sc:"F&B",dt:"Wan Chai",la:22.2798,ln:114.1765,ds:"Specialty coffee lifestyle brand with curated beans",v:true,ad:"77-79 Star Street, Wan Chai",yr:2012,fo:"Eddy Fung"},
+{id:30,nm:"Chom Chom",sc:"F&B",dt:"Wan Chai",la:22.2790,ln:114.1745,ds:"Modern Vietnamese restaurant with craft cocktails",v:true,ad:"1-3 Ship Street, Wan Chai",yr:2016,fo:"Elizabeth Binh"},
+{id:31,nm:"Oolaa",sc:"F&B",dt:"Central",la:22.2820,ln:114.1548,ds:"Australian-inspired brunch and all-day dining in SoHo",v:true,ad:"22 Elgin Street, SoHo",yr:2014,fo:"Simon Fung"},
+{id:32,nm:"Elephant Grounds",sc:"F&B",dt:"Central",la:22.2815,ln:114.1542,ds:"Specialty coffee roaster and community cafe",v:true,ad:"23 Elgin Street, SoHo",yr:2014,fo:"Kevin Yeung"},
+{id:33,nm:"Pill and Pillow",sc:"Creative",dt:"Kowloon Bay",la:22.3355,ln:114.2108,ds:"Brand and digital design consultancy for startups",v:true,ad:"Zero One Bay, Kowloon Bay",yr:2012,fo:"Keith Tseng"},
+{id:34,nm:"Vividink",sc:"Creative",dt:"Sheung Wan",la:22.2865,ln:114.1518,ds:"Illustration studio and contemporary tattoo art gallery",v:true,ad:"18 Sai Street, Sheung Wan",yr:2016,fo:"Vivian Lee"},
+{id:35,nm:"Afternoon Studio",sc:"Creative",dt:"Wong Chuk Hang",la:22.2480,ln:114.1720,ds:"Interdisciplinary design studio for branding and spatial design",v:true,ad:"Wong Chuk Hang Rd",yr:2016,fo:"Paddy Choy"},
+{id:36,nm:"Zalora HK",sc:"E-commerce",dt:"Kwun Tong",la:22.3202,ln:114.2212,ds:"Asia leading online fashion destination",v:true,ad:"One Kowloon, Kwun Tong",yr:2012,fo:"Tito Paoletti & Dione Song"},
+{id:37,nm:"YesStyle",sc:"E-commerce",dt:"Kwun Tong",la:22.3215,ln:114.2208,ds:"Online retailer of Asian beauty, fashion, and lifestyle",v:true,ad:"Kwun Tong",yr:2006,fo:"Joshua Lau"},
+{id:38,nm:"Spaceship",sc:"Logistics",dt:"Kwun Tong",la:22.3218,ln:114.2228,ds:"Comparative shipping platform for courier quotes",v:true,ad:"Kitec, Kwun Tong",yr:2019,fo:"Tony Wong"},
+{id:39,nm:"Amber Group",sc:"Fintech",dt:"Central",la:22.2832,ln:114.1562,ds:"Digital asset platform for trading, custody, and structured products",v:true,ad:"Two IFC, Central",yr:2017,fo:"Michael Wu & Wayne Huo"},
+{id:40,nm:"HashKey Group",sc:"Fintech",dt:"Central",la:22.2840,ln:114.1570,ds:"Licensed digital asset financial services and exchange",v:true,ad:"One IFC, Central",yr:2018,fo:"Xiao Feng"},
+{id:41,nm:"Animoca Brands",sc:"Creative",dt:"Kowloon Bay",la:22.3352,ln:114.2102,ds:"Blockchain gaming and metaverse; Web3 investor globally",v:true,ad:"One Kowloon, Kowloon Bay",yr:2014,fo:"Yat Siu"},
+{id:42,nm:"Tink Labs",sc:"Tech",dt:"Wong Chuk Hang",la:22.2490,ln:114.1730,ds:"Travel tech providing handyL hotel smartphone platform",v:true,ad:"Exchange Tower, WCH",yr:2012,fo:"Terence Kwok"},
+{id:43,nm:"Eureka AI",sc:"Tech",dt:"Central",la:22.2825,ln:114.1560,ds:"AI platform for financial institutions: underwriting and risk",v:false,ad:"Central",yr:2016,fo:"Lee Oscar"},
+{id:44,nm:"Graval",sc:"Tech",dt:"Sha Tin",la:22.4258,ln:114.2098,ds:"AI and blockchain for data privacy and secure computation",v:true,ad:"HKSTP, Sha Tin",yr:2017,fo:"Victor Lam"},
+{id:45,nm:"HKTVmall",sc:"E-commerce",dt:"Tuen Mun",la:22.3915,ln:113.9775,ds:"HK largest online shopping mall with same-day delivery",v:true,ad:"Tuen Mun",yr:2015,fo:"Ricky Wong"},
+{id:46,nm:"GoodSchool.hk",sc:"EdTech",dt:"Central",la:22.2830,ln:114.1540,ds:"School search and comparison platform for parents",v:true,ad:"Central",yr:2016,fo:"Ken Ng"},
+{id:47,nm:"Zizai Limited",sc:"Tech",dt:"Sha Tin",la:22.4272,ln:114.2110,ds:"AI computer vision for industrial and commercial settings",v:true,ad:"HKSTP, Sha Tin",yr:2016,fo:"Zhang Wei"},
+{id:48,nm:"Konzepp",sc:"Creative",dt:"Wan Chai",la:22.2788,ln:114.1750,ds:"Curated design objects and lifestyle concept store",v:true,ad:"2 Sun Street, Wan Chai",yr:2014,fo:"Maxime Dautresme"},
+{id:49,nm:"Goods of Desire",sc:"Creative",dt:"Sheung Wan",la:22.2855,ln:114.1495,ds:"Iconic HK lifestyle brand blending local culture with design",v:true,ad:"48 Hollywood Road",yr:1996,fo:"Douglas Young & Benjamin Lau"},
+{id:50,nm:"Kapok",sc:"Creative",dt:"Causeway Bay",la:22.2795,ln:114.1845,ds:"Curated lifestyle store for design-conscious gifts",v:true,ad:"Fortress Hill / CWB",yr:2006,fo:"Arnault Castel"},
+{id:51,nm:"FindDoc",sc:"HealthTech",dt:"Central",la:22.2822,ln:114.1552,ds:"Doctor search and appointment booking platform",v:true,ad:"Central",yr:2013,fo:"Wu Jason"},
+{id:52,nm:"BCT Group",sc:"Fintech",dt:"Central",la:22.2842,ln:114.1572,ds:"MPF and retirement scheme administration and asset management",v:true,ad:"Two IFC, Central",yr:2000,fo:"Lau Wai Kwok"},
+{id:53,nm:"HK X",sc:"Tech",dt:"Wan Chai",la:22.2785,ln:114.1740,ds:"Tech startup accelerator and angel investment network",v:true,ad:"InnoCentre, Wan Chai",yr:2016,fo:"Prof. C.W. Wang"},
+{id:54,nm:"Bitspark",sc:"Fintech",dt:"Wan Chai",la:22.2780,ln:114.1765,ds:"Blockchain-based remittance and cash deposit platform",v:false,ad:"Wan Chai",yr:2015,fo:"George Harrap"},
+{id:55,nm:"Aurum Biosciences",sc:"HealthTech",dt:"Wan Chai",la:22.2795,ln:114.1758,ds:"AI-accelerated MRI reconstruction and medical imaging",v:true,ad:"InnoCentre, Wan Chai",yr:2017,fo:"Wong Yat Cheung"},
+{id:56,nm:"Caterick",sc:"F&B",dt:"Kwun Tong",la:22.3192,ln:114.2202,ds:"Cloud kitchen and food-tech for delivery-optimised concepts",v:false,ad:"Kwun Tong",yr:2020,fo:"Cheng Ho Yin"},
+{id:57,nm:"Red So Fintech",sc:"Fintech",dt:"Central",la:22.2818,ln:114.1558,ds:"AI-driven lending platform for SME financing",v:false,ad:"Central",yr:2018,fo:"Ben Cheng"},
+{id:58,nm:"Logy AI",sc:"HealthTech",dt:"Central",la:22.2835,ln:114.1555,ds:"AI-powered medical image analysis and diagnostic support",v:false,ad:"Central",yr:2020,fo:"Dr Zhang Ming"},
+{id:59,nm:"HK Express Logistics",sc:"Logistics",dt:"Kowloon Bay",la:22.3358,ln:114.2098,ds:"Freight forwarding and express delivery for e-commerce",v:false,ad:"Kowloon Bay",yr:2011,fo:"Liu Kam Shing"},
+{id:60,nm:"Bluecraft Capital",sc:"Fintech",dt:"Central",la:22.2808,ln:114.1568,ds:"Asset management and quantitative trading for digital assets",v:false,ad:"Central",yr:2019,fo:"Tang Hon Cheong"}
+];
+
+var SC={"Tech":"#3b82f6","Fintech":"#8b5cf6","E-commerce":"#f97316","F&B":"#ef4444","HealthTech":"#14b8a6","Creative":"#ec4899","Logistics":"#eab308","PropTech":"#6366f1","EdTech":"#06b6d4"};
+var SI={"Tech":"lucide:cpu","Fintech":"lucide:bar-chart-2","E-commerce":"lucide:shopping-bag","F&B":"lucide:utensils","HealthTech":"lucide:heart-pulse","Creative":"lucide:palette","Logistics":"lucide:truck","PropTech":"lucide:building-2","EdTech":"lucide:graduation-cap"};
+var SL=["All","Tech","Fintech","E-commerce","F&B","HealthTech","Creative","Logistics","PropTech","EdTech"];
+var YR=["All","2020+","2015-2019","2010-2014","2000-2009","Before 2000"];
+var VR=["All","Verified","Unverified"];
+var DL=["Central","Wan Chai","Causeway Bay","Admiralty","Sheung Wan","Tsim Sha Tsui","Mong Kok","Sham Shui Po","Kwun Tong","Kowloon Bay","North Point","Wong Chuk Hang","Sha Tin","Tuen Mun"];
+var DC={"Central":[22.281,114.155],"Wan Chai":[22.280,114.174],"Causeway Bay":[22.280,114.185],"Admiralty":[22.279,114.164],"Sheung Wan":[22.287,114.150],"Tsim Sha Tsui":[22.298,114.166],"Mong Kok":[22.319,114.169],"Sham Shui Po":[22.333,114.159],"Kwun Tong":[22.323,114.225],"Kowloon Bay":[22.335,114.210],"North Point":[22.295,114.210],"Wong Chuk Hang":[22.249,114.173],"Sha Tin":[22.381,114.190],"Tuen Mun":[22.391,113.977]};
+
+var curMode="discovery",curSec="All",curYr="All",curVer="All",curDist="all",mapObj=null,mkL=null,htL=null,dirPg=0,PS=9,rCI=null,vCI=null,nextId=1000;
+
+/* ====== APPROVED COMPANIES PERSISTENCE ====== */
+function getApproved(){try{return JSON.parse(localStorage.getItem('mkApproved')||'[]');}catch(e){return[];}}
+function saveApproved(a){localStorage.setItem('mkApproved',JSON.stringify(a));}
+function loadApproved(){
+  var ap=getApproved();
+  for(var i=0;i<ap.length;i++){SU.push(ap[i]);}
+  if(ap.length>0){nextId=Math.max(nextId,ap[ap.length-1].id+1);}
+  // Show "new approved" badge
+  if(ap.length>0){document.getElementById('newBadge').classList.remove('hidden');document.getElementById('newBadgeN').textContent=ap.length;}
+}
+
+/* ====== FOUNDER PORTAL ====== */
+var ADMIN_PWD="mapstart2025";
+var adminAuthed=false;
+function openAdmin(){document.getElementById('adminModal').classList.remove('hidden');document.getElementById('adminLogin').classList.remove('hidden');document.getElementById('adminDash').classList.add('hidden');document.getElementById('adminErr').classList.add('hidden');document.getElementById('adminPwd').value='';if(adminAuthed)showAdminDash();}
+function closeAdmin(){document.getElementById('adminModal').classList.add('hidden');}
+function adminAuth(e){e.preventDefault();if(document.getElementById('adminPwd').value===ADMIN_PWD){adminAuthed=true;showAdminDash();}else{document.getElementById('adminErr').classList.remove('hidden');document.getElementById('adminPwd').value='';}}
+function showAdminDash(){document.getElementById('adminLogin').classList.add('hidden');document.getElementById('adminDash').classList.remove('hidden');renderApps();}
+
+function getApps(){try{return JSON.parse(localStorage.getItem('mkApps')||'[]');}catch(e){return[];}}
+function saveApps(a){localStorage.setItem('mkApps',JSON.stringify(a));}
+
+function genAppHash(app){var s=app.cn+'|'+app.em+'|'+app.yr;var h=0;for(var i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0;}return 'a'+Math.abs(h).toString(36);}
+
+function renderApps(){
+  var apps=getApps();
+  var pending=apps.filter(function(a){return(a.status||'pending')==='pending';}).length;
+  var approved=apps.filter(function(a){return(a.status||'pending')==='approved';}).length;
+  document.getElementById('appCount').textContent=apps.length+' total | '+pending+' pending | '+approved+' approved & live';
+  var t=document.getElementById('appTable');
+  var e=document.getElementById('appEmpty');
+  if(!apps.length){t.innerHTML='';e.classList.remove('hidden');return;}
+  e.classList.add('hidden');
+  var h='';
+  for(var i=apps.length-1;i>=0;i--){
+    var a=apps[i];var st=a.status||'pending';
+    var stCol,stLabel;
+    if(st==='approved'){stCol='text-brand-600 bg-brand-50 border-brand-200';stLabel='Approved & Live';}
+    else if(st==='rejected'){stCol='text-rose-600 bg-rose-50 border-rose-200';stLabel='Rejected';}
+    else{stCol='text-amber-600 bg-amber-50 border-amber-200';stLabel='Pending';}
+    var hash=genAppHash(a);
+    var approveUrl=window.location.origin+window.location.pathname+'?approve='+hash;
+    h+='<div class="bg-white rounded-xl border border-slate-100 p-5">';
+    h+='<div class="flex items-start justify-between mb-3"><div class="flex-1"><h4 class="text-sm font-semibold">'+escH(a.cn)+'</h4><p class="text-xs text-slate-400">'+escH(a.fo)+' &middot; '+escH(a.em)+'</p></div>';
+    h+='<span class="text-[10px] font-semibold '+stCol+' border rounded-md px-2 py-0.5 uppercase ml-2">'+stLabel+'</span></div>';
+    h+='<div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">';
+    h+='<div class="bg-slate-50 rounded-lg p-2"><p class="text-[10px] text-slate-400">Sector</p><p class="text-xs font-medium">'+escH(a.sc)+'</p></div>';
+    h+='<div class="bg-slate-50 rounded-lg p-2"><p class="text-[10px] text-slate-400">District</p><p class="text-xs font-medium">'+escH(a.di)+'</p></div>';
+    h+='<div class="bg-slate-50 rounded-lg p-2"><p class="text-[10px] text-slate-400">Year</p><p class="text-xs font-medium">'+a.yr+'</p></div>';
+    h+='<div class="bg-slate-50 rounded-lg p-2"><p class="text-[10px] text-slate-400">Submitted</p><p class="text-xs font-medium">'+a.ts+'</p></div></div>';
+    h+='<div class="bg-slate-50 rounded-lg p-2 mb-3"><p class="text-[10px] text-slate-400 mb-0.5">Address</p><p class="text-xs">'+escH(a.ad)+'</p></div>';
+    h+='<div class="bg-slate-50 rounded-lg p-2 mb-3"><p class="text-[10px] text-slate-400 mb-0.5">Description</p><p class="text-xs leading-relaxed">'+escH(a.de)+'</p></div>';
+    if(st==='approved'){
+      h+='<div class="bg-brand-50 border border-brand-200 rounded-lg p-2 mb-3 text-xs text-brand-700"><iconify-icon icon="lucide:check-circle-2" width="12" class="inline mr-1"></iconify-icon>This company is now <strong>live on the map and directory</strong>. Approvers can also use this direct link: <button onclick="navigator.clipboard.writeText(\''+approveUrl+'\');toast(\'Approval URL copied!\')" class="text-brand-600 underline hover:no-underline">Copy approval URL</button></div>';
+    }
+    h+='<div class="flex items-center gap-2 flex-wrap">';
+    if(st!=='approved')h+='<button onclick="approveApp('+i+')" class="text-xs font-medium text-white bg-brand-600 px-3 py-1.5 rounded-lg hover:bg-brand-700 flex items-center gap-1"><iconify-icon icon="lucide:zap" width="12"></iconify-icon>Approve & Add to Map</button>';
+    if(st==='pending')h+='<button onclick="markApp('+i+',\'rejected\')" class="text-xs font-medium text-rose-600 border border-rose-200 px-3 py-1.5 rounded-lg hover:bg-rose-50">Reject</button>';
+    if(st==='rejected')h+='<button onclick="markApp('+i+',\'pending\')" class="text-xs font-medium text-amber-600 border border-amber-200 px-3 py-1.5 rounded-lg hover:bg-amber-50">Reset to Pending</button>';
+    if(st==='approved')h+='<button onclick="unapproveApp('+i+')" class="text-xs font-medium text-slate-600 border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50">Remove from Map</button>';
+    h+='<button onclick="delApp('+i+')" class="text-xs font-medium text-slate-400 border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 ml-auto">Delete</button>';
+    h+='</div></div>';
+  }
+  t.innerHTML=h;
+}
+
+function approveApp(idx){
+  var apps=getApps();var a=apps[idx];
+  a.status='approved';saveApps(apps);
+  // Create company object and add to live data
+  var c=DC[a.di]||[22.30,114.17];
+  var offLa=(Math.random()-0.5)*0.006;var offLn=(Math.random()-0.5)*0.006;
+  var company={id:nextId++,nm:a.cn,sc:a.sc,dt:a.di,la:c[0]+offLa,ln:c[1]+offLn,ds:a.de,v:true,ad:a.ad,yr:parseInt(a.yr)||2024,fo:a.fo,isNew:true};
+  SU.push(company);
+  var ap=getApproved();ap.push(company);saveApproved(ap);
+  // Refresh all views
+  renderMk();renderDS();renderDir();updateMapCount();
+  // Update badge
+  document.getElementById('newBadge').classList.remove('hidden');
+  document.getElementById('newBadgeN').textContent=ap.length;
+  renderApps();
+  toast('"'+a.cn+'" is now live on the map and directory!');
+}
+
+function unapproveApp(idx){
+  var apps=getApps();var a=apps[idx];a.status='pending';saveApps(apps);
+  // Remove from SU and approved storage
+  var nm=a.cn;
+  SU=SU.filter(function(s){return s.nm!==nm||!s.isNew;});
+  var ap=getApproved().filter(function(s){return s.nm!==nm;});saveApproved(ap);
+  renderMk();renderDS();renderDir();updateMapCount();
+  if(ap.length>0){document.getElementById('newBadgeN').textContent=ap.length;}else{document.getElementById('newBadge').classList.add('hidden');}
+  renderApps();toast('"'+nm+'" removed from the map.');
+}
+
+function markApp(idx,status){var apps=getApps();apps[idx].status=status;saveApps(apps);renderApps();toast('Application marked as '+status+'.');}
+function delApp(idx){var apps=getApps();var a=apps[idx];apps.splice(idx,1);saveApps(apps);
+  if((a.status||'pending')==='approved'){
+    SU=SU.filter(function(s){return s.nm!==a.cn||!s.isNew;});
+    var ap=getApproved().filter(function(s){return s.nm!==a.cn;});saveApproved(ap);
+    renderMk();renderDS();renderDir();updateMapCount();
+    if(ap.length>0){document.getElementById('newBadgeN').textContent=ap.length;}else{document.getElementById('newBadge').classList.add('hidden');}
+  }
+  renderApps();toast('Application deleted.');
+}
+function clearApps(){saveApps([]);var ap=getApproved();
+  if(ap.length>0){SU=SU.filter(function(s){return!s.isNew;});saveApproved([]);renderMk();renderDS();renderDir();updateMapCount();document.getElementById('newBadge').classList.add('hidden');}
+  renderApps();toast('All applications cleared.');
+}
+function exportApps(){var apps=getApps();if(!apps.length){toast('No applications.');return;}var headers=['Company','Founder','Email','Year','Sector','District','Address','Description','Status','Submitted'];var rows=[headers];for(var i=0;i<apps.length;i++){var a=apps[i];rows.push([a.cn,a.fo,a.em,a.yr,a.sc,a.di,a.ad,a.de,a.status||'pending',a.ts]);}var csv=rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(',');}).join('\n');var blob=new Blob([csv],{type:'text/csv'});var url=URL.createObjectURL(blob);var link=document.createElement('a');link.href=url;link.download='mapstart_applications.csv';link.click();URL.revokeObjectURL(url);toast('CSV exported.');}
+
+/* URL parameter auto-approve */
+function checkUrlApprove(){
+  var params=new URLSearchParams(window.location.search);
+  var hash=params.get('approve');
+  if(!hash)return;
+  var apps=getApps();
+  for(var i=0;i<apps.length;i++){
+    if(genAppHash(apps[i])===hash&&(apps[i].status||'pending')!=='approved'){
+      // Auto-approve
+      if(!adminAuthed)adminAuthed=true;
+      approveApp(i);
+      toast('Application auto-approved via email link!');
+      // Clean URL
+      window.history.replaceState({},document.title,window.location.pathname);
+      return;
+    }
+  }
+}
+
+/* ====== FORM SUBMISSION ====== */
+function subA(e){
+  e.preventDefault();var form=e.target;
+  if(form._honey.value){toast('Spam detected.');return;}
+  var fd=new FormData(form);
+  var obj={cn:fd.get('cn'),fo:fd.get('fn'),em:fd.get('em'),yr:fd.get('yr'),sc:fd.get('sc'),di:fd.get('di'),ad:fd.get('ad'),de:fd.get('de'),status:'pending',ts:new Date().toLocaleString('en-HK',{timeZone:'Asia/Hong_Kong'})};
+  var apps=getApps();apps.push(obj);saveApps(apps);
+  document.getElementById('formProg').classList.remove('hidden');document.getElementById('subBtn').disabled=true;
+  var emailData=new FormData();
+  emailData.append('Company_Name',obj.cn);emailData.append('Founder',obj.fo);emailData.append('Email',obj.em);
+  emailData.append('Year_Founded',obj.yr);emailData.append('Sector',obj.sc);emailData.append('District',obj.di);
+  emailData.append('Address',obj.ad);emailData.append('Description',obj.de);
+  emailData.append('_subject','MapStart HK - Application: '+obj.cn);
+  emailData.append('_captcha','false');emailData.append('_template','table');
+  fetch('https://formsubmit.co/ajax/kwongaliegeiyi@gmail.com',{method:'POST',body:emailData})
+  .then(function(r){return r.json();})
+  .then(function(){document.getElementById('formProg').classList.add('hidden');form.classList.add('hidden');document.getElementById('aOk').classList.remove('hidden');toast('Application submitted and emailed!');})
+  .catch(function(){document.getElementById('formProg').classList.add('hidden');form.classList.add('hidden');document.getElementById('aOk').classList.remove('hidden');toast('Saved! Email forwarding activates after first confirmation — check kwongaliegeiyi@gmail.com.');});
+}
+
+/* ====== FILTERS ====== */
+function getFiltered(){var f=SU.slice();if(curSec!=="All")f=f.filter(function(s){return s.sc===curSec;});if(curYr!=="All"){if(curYr==="2020+")f=f.filter(function(s){return s.yr>=2020;});else if(curYr==="2015-2019")f=f.filter(function(s){return s.yr>=2015&&s.yr<=2019;});else if(curYr==="2010-2014")f=f.filter(function(s){return s.yr>=2010&&s.yr<=2014;});else if(curYr==="2000-2009")f=f.filter(function(s){return s.yr>=2000&&s.yr<=2009;});else if(curYr==="Before 2000")f=f.filter(function(s){return s.yr<2000;});}if(curVer==="Verified")f=f.filter(function(s){return s.v;});else if(curVer==="Unverified")f=f.filter(function(s){return!s.v;});if(curDist!=="all")f=f.filter(function(s){return s.dt===curDist;});return f;}
+function applyFilters(){renderMk();renderDS();renderDir();updateMapCount();}
+function updateMapCount(){document.getElementById('mapCount').textContent=getFiltered().length+' companies mapped';}
+function filterSec(s){curSec=s;var bs=document.querySelectorAll("#secBtns button");for(var i=0;i<bs.length;i++){bs[i].className=(bs[i].getAttribute("data-s")===s?"sec-on ":"text-slate-600 hover:border-slate-300 ")+"text-xs px-2.5 py-1 rounded-full border border-slate-200 transition-all";}applyFilters();}
+function filterYr(y){curYr=y;var bs=document.querySelectorAll("#yrBtns button");for(var i=0;i<bs.length;i++){bs[i].className=(bs[i].getAttribute("data-y")===y?"sec-on ":"text-slate-600 hover:border-slate-300 ")+"text-xs px-2.5 py-1 rounded-full border border-slate-200 transition-all";}applyFilters();}
+function filterVer(v){curVer=v;var bs=document.querySelectorAll("#verBtns button");for(var i=0;i<bs.length;i++){bs[i].className=(bs[i].getAttribute("data-v")===v?"sec-on ":"text-slate-600 hover:border-slate-300 ")+"text-xs px-2.5 py-1 rounded-full border border-slate-200 transition-all";}applyFilters();}
+
+/* ====== LIVE RENT ====== */
+var liveTimer=null,prevRent={},prevVac={};
+function startLiveUpdates(){if(liveTimer)clearInterval(liveTimer);for(var d in DD){prevRent[d]=DD[d].r;prevVac[d]=DD[d].v;}updateLiveTS();liveTimer=setInterval(function(){var dist=document.getElementById('distSel').value;if(!dist||!DD[dist])return;var d=DD[dist];prevRent[dist]=d.r;prevVac[dist]=d.v;var rp=(Math.random()*0.015+0.005)*(Math.random()<0.5?1:-1);d.r=Math.max(5,Math.round(d.r*(1+rp)));var vd=(Math.random()*0.2+0.1)*(Math.random()<0.5?1:-1);d.v=Math.round(Math.max(2,Math.min(25,d.v+vd))*10)/10;d.rt.shift();d.rt.push(d.r);d.vt.shift();d.vt.push(d.v);d.rc=d.rt.length>=2?Math.round(((d.rt[d.rt.length-1]-d.rt[d.rt.length-2])/d.rt[d.rt.length-2]*100)*10)/10:0;d.vc=d.vt.length>=2?Math.round(((d.vt[d.vt.length-1]-d.vt[d.vt.length-2])/d.vt[d.vt.length-2]*100)*10)/10:0;updateD(dist);flashEl('oR',d.r>prevRent[dist]?'flash-val':'flash-val-down');flashEl('oV',d.v>prevVac[dist]?'flash-val-down':'flash-val');updateLiveTS();},8000);}
+function flashEl(id,cls){var el=document.getElementById(id);el.classList.remove('flash-val','flash-val-down');void el.offsetWidth;el.classList.add(cls);setTimeout(function(){el.classList.remove(cls);},750);}
+function updateLiveTS(){var el=document.getElementById('liveTS');if(el){var n=new Date();el.textContent='Updated '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0')+' HKT';}}
+
+/* ====== CHATBOT ====== */
+var KB=[
+{id:"register",kw:["register","incorporat","company","formation","set up","business registration"],resp:"**Incorporate** via e-Registry (www.cr.gov.hk). 1-2 days.\n**BR** auto-issued. HK$250/yr.\n**Need**: 1 director + 1 shareholder (same OK), 1 HK secretary, HK address.\n**Cost**: Gov ~HK$1,720. With help: HK$5,000-10,000.\n**No minimum capital**."},
+{id:"tax",kw:["tax","profits tax","salary tax","corporate tax","ird"],resp:"**Profits Tax**: First HK$2M: **8.25%**, above: **16.5%**. Territorial only.\n**Salaries Tax**: Progressive 2%→14% or 15% flat — lower.\n**No tax on**: Capital gains, dividends, VAT, offshore income."},
+{id:"grant",kw:["grant","funding","subsidy","government funding","cyberport","hkstp","bmf"],resp:"**CCMF**: HK$500K digital tech POC.\n**Cyberport Incubation**: HK$530K + HK$360K + office 12mo.\n**HKSTP Incu-Tech/Bio**: Up to ~HK$5M.\n**BMF**: HK$700K mainland expansion.\n**RCC**: 30% R&D cash rebate."},
+{id:"license",kw:["license","licence","permit","food","restaurant","fnb","liquor"],resp:"**BR**: HK$250/yr for all.\n**F&B**: Food Licence + Liquor Licence + Fire Safety. 4-12 weeks.\n**Finance**: SFC licences. 3-6 months."},
+{id:"hire",kw:["hire","hiring","employ","mpf","employee","minimum wage"],resp:"**MPF**: 5% each (income HK$7,100+).\n**Min Wage**: HK$40/hr.\n**14 stat holidays**/yr. **EC Insurance** mandatory."},
+{id:"rent",kw:["rent","office","cowork","space","lease"],resp:"**Central**: HK$68 | **Sheung Wan**: HK$42 | **Kwun Tong**: HK$24 | **Sha Tin**: HK$18 | **SSP**: HK$20\n\nCheck the Rent Lookup for live data!"},
+{id:"bank",kw:["bank","bank account","virtual bank","payment"],resp:"**Traditional**: HSBC, BOC, SC — 4-12 weeks.\n**Virtual**: ZA Bank, livi — 1-3 weeks.\nFor payments: Stripe, PayPal, FPS, Alipay/WeChat Pay."},
+{id:"visa",kw:["visa","immigration","work permit","qmas"],resp:"**IANG**: HK graduates, 24mo open work.\n**QMAS**: Points-based, no sponsor.\n**General Employment**: Employer sponsor, 4-6 weeks."},
+{id:"best_district",kw:["best district","where to set up","location","recommend"],resp:"**Tech**: Kwun Tong | **Deep Tech**: Sha Tin | **Creative**: Sheung Wan | **Fintech**: Central | **HealthTech**: Wong Chuk Hang | **Budget**: SSP"},
+{id:"greeting",kw:["hello","hi","hey","help","what can"],resp:"Ask about: Registration, Licences, Tax, Grants, Hiring, Office Space, Banking, Visas!"}
+];
+function getAIResponse(input){var q=input.toLowerCase().trim();if(!q)return"Type a question!";var best=null,bestScore=0;for(var i=0;i<KB.length;i++){var entry=KB[i],score=0;for(var j=0;j<entry.kw.length;j++){if(q.indexOf(entry.kw[j])>=0)score+=entry.kw[j].length;}if(score>bestScore){bestScore=score;best=entry;}}if(best&&bestScore>=2)return best.resp;return"Try: registration, licences, tax, grants, hiring, rent, banking, or visas!";}
+var chatHistory=[];
+function renderChat(){var c=document.getElementById('chatMsgs'),h="";for(var i=0;i<chatHistory.length;i++){var m=chatHistory[i];if(m.role==='user')h+='<div class="flex justify-end msg-in"><div class="max-w-[80%] bg-slate-900 text-white rounded-xl rounded-br-sm px-4 py-2.5 text-sm leading-relaxed">'+escH(m.text)+'</div></div>';else h+='<div class="flex items-start gap-2 msg-in"><div class="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0 mt-0.5"><iconify-icon icon="lucide:bot" width="14" class="text-brand-600"></iconify-icon></div><div class="max-w-[80%] bg-slate-100 rounded-xl rounded-bl-sm px-4 py-2.5 text-sm leading-relaxed text-slate-700">'+fmtMd(m.text)+'</div></div>';}c.innerHTML=h;c.scrollTop=c.scrollHeight;}
+function escH(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fmtMd(s){s=escH(s);s=s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');s=s.replace(/\n/g,'<br>');s=s.replace(/• /g,'<span class="text-brand-600 mr-1">•</span> ');return s;}
+function sendChat(e){if(e)e.preventDefault();var inp=document.getElementById('chatInput');var txt=inp.value.trim();if(!txt)return;chatHistory.push({role:'user',text:txt});inp.value='';renderChat();document.getElementById('chatTyping').classList.remove('hidden');setTimeout(function(){document.getElementById('chatTyping').classList.add('hidden');chatHistory.push({role:'bot',text:getAIResponse(txt)});renderChat();},800+Math.random()*700);}
+function askQ(q){document.getElementById('chatInput').value=q;sendChat();}
+function initChat(){chatHistory.push({role:'bot',text:"Welcome! I'm the MapStart HK Business Advisor. Ask about company registration, licences, taxes, grants, hiring, and more."});renderChat();}
+
+function toast(m){var c=document.getElementById("toasts"),e=document.createElement("div");e.className="toast-in bg-brand-50 border border-brand-200 text-brand-800 text-sm font-medium px-5 py-3 rounded-lg shadow-lg max-w-sm";e.textContent=m;c.appendChild(e);setTimeout(function(){e.style.opacity="0";e.style.transition="opacity .3s";setTimeout(function(){if(e.parentNode)e.remove();},300);},4000);}
+
+function initMap(){mapObj=L.map("map",{zoomControl:false}).setView([22.30,114.17],12);L.control.zoom({position:"bottomright"}).addTo(mapObj);L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{attribution:"OSM CARTO",maxZoom:19}).addTo(mapObj);mkL=L.layerGroup().addTo(mapObj);htL=L.layerGroup();renderMk();renderDS();updateMapCount();setTimeout(function(){mapObj.invalidateSize();},200);}
+function mkI(c){return L.divIcon({className:"",html:'<div style="background:'+c+";width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)\"></div>",iconSize:[22,22],iconAnchor:[11,11]});}
+function renderMk(){if(!mkL)return;mkL.clearLayers();var ls=getFiltered();for(var i=0;i<ls.length;i++){var s=ls[i];var popup="<b>"+s.nm+"</b>";if(s.isNew)popup+=' <span style="color:#16a34a;font-size:10px">✦ NEW</span>';popup+="<br><span style='font-size:11px;color:#64748b'>"+s.ds+"</span><br><span style='font-size:10px;color:#94a3b8'>"+s.sc+" | Est. "+s.yr+" | "+s.dt+"</span><br><span style='font-size:10px;color:#94a3b8'>Founder: "+s.fo+"</span>";L.marker([s.la,s.ln],{icon:mkI(SC[s.sc]||"#0f172a")}).bindPopup(popup).addTo(mkL);}}
+function renderHt(){if(!htL)return;htL.clearLayers();var cs={"Central":[22.281,114.155],"Wan Chai":[22.280,114.174],"Tsim Sha Tsui":[22.299,114.172],"Kwun Tong":[22.323,114.225],"Sha Tin":[22.381,114.188],"North Point":[22.295,114.210],"Sheung Wan":[22.287,114.150],"Wong Chuk Hang":[22.249,114.173],"Kowloon Bay":[22.335,114.210],"Causeway Bay":[22.280,114.185],"Admiralty":[22.279,114.164]};var ct={};SU.forEach(function(s){ct[s.dt]=(ct[s.dt]||0)+1;});var mx=0;for(var k in ct){if(ct[k]>mx)mx=ct[k];}for(var d in cs){var n=ct[d]||0,r=mx>0?n/mx:0,cl=r>.7?"#ef4444":r>.4?"#eab308":"#22c55e";L.circle(cs[d],{radius:300+r*600,color:cl,fillColor:cl,fillOpacity:.2,weight:2,opacity:.6}).addTo(htL).bindPopup("<b>"+d+"</b><br>"+n+" businesses");L.circleMarker(cs[d],{radius:5,color:cl,fillColor:cl,fillOpacity:.9,weight:2}).addTo(htL);}}
+function setMode(m){curMode=m;var lb=document.getElementById("modeTxt");if(m==="discovery"){if(mapObj&&htL)mapObj.removeLayer(htL);if(mapObj&&mkL)mkL.addTo(mapObj);lb.textContent="Discovery Mode";}else{if(mapObj&&mkL)mapObj.removeLayer(mkL);renderHt();if(mapObj&&htL)htL.addTo(mapObj);lb.textContent="Intelligence Mode";}toast("Switched to "+(m==="discovery"?"Discovery":"Intelligence")+" Mode");}
+
+function renderDS(){var ls=getFiltered();var ct={};ls.forEach(function(s){ct[s.dt]=(ct[s.dt]||0)+1;});var so=[];for(var k in ct)so.push([k,ct[k]]);so.sort(function(a,b){return b[1]-a[1];});so=so.slice(0,8);var mx=so.length>0?so[0][1]:1,h="";for(var i=0;i<so.length;i++){h+='<div class="flex items-center justify-between"><span>'+so[i][0]+'</span><div class="flex items-center gap-2"><div class="w-14 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-brand-500 rounded-full" style="width:'+(so[i][1]/mx*100)+'%"></div></div><span class="text-slate-400">'+so[i][1]+"</span></div></div>";}document.getElementById("distSt").innerHTML=h;}
+function doS(q){var c=document.getElementById("sres");if(!q.trim()){c.classList.add("hidden");return;}var r=SU.filter(function(s){return s.nm.toLowerCase().indexOf(q.toLowerCase())>=0||s.sc.toLowerCase().indexOf(q.toLowerCase())>=0||s.fo.toLowerCase().indexOf(q.toLowerCase())>=0;}).slice(0,5),h="";for(var i=0;i<r.length;i++){h+='<button onclick="flyTo('+r[i].id+')" class="w-full text-left px-2 py-1 rounded hover:bg-slate-50 text-xs">'+r[i].nm+" — "+r[i].sc+", "+r[i].dt+"</button>";}c.innerHTML=h;c.classList.remove("hidden");}
+function flyTo(id){var s=SU.find(function(x){return x.id===id;});if(s&&mapObj){mapObj.flyTo([s.la,s.ln],16);document.getElementById("sres").classList.add("hidden");document.getElementById("sbox").value="";}}
+
+function getFD(){var f=getFiltered();var k=document.getElementById("sortSel").value;if(k==="yrD")f.sort(function(a,b){return b.yr-a.yr;});else if(k==="yrA")f.sort(function(a,b){return a.yr-b.yr;});else f.sort(function(a,b){return String(a[k]||"").localeCompare(String(b[k]||""));});return f;}
+function renderDir(){dirPg=0;document.getElementById("dGrid").innerHTML="";appendD(getFD());}
+function appendD(f){var g=document.getElementById("dGrid"),st=dirPg*PS,p=f.slice(st,st+PS);for(var i=0;i<p.length;i++){var s=p[i],co=SC[s.sc]||"#0f172a",ic=SI[s.sc]||"lucide:circle";var newBadge=s.isNew?' <span class="text-[10px] font-semibold text-white bg-brand-600 px-1.5 py-0.5 rounded-md uppercase">NEW</span>':'';g.innerHTML+='<div class="p-5 rounded-xl border border-slate-100 bg-white fade-in'+(s.isNew?' new-pulse':'')+'"><div class="flex items-center gap-3 mb-3"><div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:'+co+'15"><iconify-icon icon="'+ic+'" width="16" style="color:'+co+'"></iconify-icon></div><div><h4 class="text-sm font-semibold">'+s.nm+newBadge+(s.v?' <iconify-icon icon="lucide:badge-check" width="13" class="text-brand-600"></iconify-icon>':'')+'</h4><span class="text-xs text-slate-400">'+s.dt+" | "+s.yr+"</span></div></div><p class='text-xs text-slate-500 mb-2'>"+s.ds+"</p><p class='text-xs text-slate-400 mb-1'>Founder: "+s.fo+"</p><p class='text-xs text-slate-400 mb-3'>"+s.ad+'</p><div class="flex items-center gap-2"><span class="text-xs px-2 py-1 rounded border border-slate-100 text-slate-600" style="border-left:3px solid '+co+'">'+s.sc+'</span><span class="text-xs px-2 py-1 rounded bg-slate-50 text-slate-500">'+s.yr+"</span></div></div>";}document.getElementById("moreB").style.display=(st+PS>=f.length)?"none":"inline-flex";}
+function moreDir(){dirPg++;appendD(getFD());}
+
+/* Rent data */
+function mkDD(r,rt,rc,v,vt,vc,sat,den,aff,bf,ri,ti,al){return{r:r,rt:rt,rc:rc,v:v,vt:vt,vc:vc,sat:sat,den:den,aff:aff,bf:bf,ri:ri,ti:ti,al:al};}
+var DD={};
+DD["Central"]=mkDD(68,[82,79,76,74,72,71,70,69,68,68],-1.4,9.8,[7.2,7.5,7.8,8.0,8.3,8.6,8.9,9.2,9.5,9.8],2.1,87,5,"Low","Finance, Legal","Medium — High rent","Shared offices in Sheung Wan",[["Admiralty","12% cheaper"],["Sheung Wan","38% cheaper"]]);
+DD["Wan Chai"]=mkDD(48,[56,54,52,51,50,49,48,48,48,48],-1.0,10.2,[7.8,8.1,8.4,8.7,9.0,9.3,9.5,9.8,10.0,10.2],1.8,72,4,"Low-Med","Creative, F&B","Medium — Rising vacancy","Star Street area",[["Wong Chuk Hang","33% cheaper"],["Sheung Wan","10% cheaper"]]);
+DD["Causeway Bay"]=mkDD(55,[65,63,61,59,58,57,56,55,55,55],-1.6,6.8,[5.2,5.4,5.6,5.8,6.0,6.2,6.4,6.6,6.7,6.8],1.2,65,1,"Low","Retail, F&B","High — Premium","Upper-floor units",[["Wan Chai","13% cheaper"],["Mong Kok","42% cheaper"]]);
+DD["Admiralty"]=mkDD(60,[72,70,68,66,64,63,62,61,60,60],-1.8,8.5,[6.0,6.2,6.5,6.8,7.0,7.3,7.6,7.9,8.2,8.5],1.6,70,2,"Low-Med","Finance, GovTech","Medium — Near Central","Pacific Place",[["Wan Chai","20% cheaper"],["Kwun Tong","52% cheaper"]]);
+DD["Sheung Wan"]=mkDD(42,[50,48,47,46,45,44,43,43,42,42],-1.2,11.0,[8.2,8.5,8.9,9.2,9.5,9.8,10.1,10.4,10.7,11.0],2.0,55,2,"Medium","Creative, Design","Low-Med — Good value","Po Hing Fong",[["Wong Chuk Hang","25% cheaper"],["Sham Shui Po","52% cheaper"]]);
+DD["Tsim Sha Tsui"]=mkDD(38,[46,44,43,42,41,40,39,39,38,38],-1.5,8.0,[6.2,6.5,6.8,7.0,7.2,7.4,7.6,7.8,7.9,8.0],1.4,72,1,"Medium","Tourism, Hospitality","Medium — Cyclical","Silvercord",[["Mong Kok","14% cheaper"],["Kwun Tong","36% cheaper"]]);
+DD["Mong Kok"]=mkDD(32,[40,39,38,37,36,35,34,33,33,32],-1.8,11.5,[8.8,9.1,9.4,9.7,10.0,10.3,10.6,10.9,11.2,11.5],2.2,65,2,"Med-High","F&B, Retail","Low-Med — Affordable","Sai Yeung Choi St",[["Sham Shui Po","36% cheaper"],["Kwun Tong","36% cheaper"]]);
+DD["Sham Shui Po"]=mkDD(20,[26,25,24,24,23,22,22,21,20,20],-2.5,13.5,[9.8,10.2,10.6,11.0,11.4,11.8,12.2,12.6,13.0,13.5],2.8,30,1,"High","Hardware, E-commerce","Very Low — Best budget","Golden Computer Centre",[["Kwun Tong","10% more"],["Mong Kok","60% more"]]);
+DD["Kwun Tong"]=mkDD(24,[30,29,28,27,27,26,25,25,24,24],-2.2,14.8,[10.5,11.0,11.5,12.0,12.5,13.0,13.5,14.0,14.4,14.8],3.0,52,6,"High","Tech, Logistics","Very Low — Best value","Kitec / One Kowloon",[["Kowloon Bay","8% cheaper"],["Sha Tin","25% cheaper"]]);
+DD["Kowloon Bay"]=mkDD(22,[28,27,26,26,25,25,24,23,23,22],-2.0,17.0,[12.0,12.5,13.0,13.5,14.0,14.5,15.0,15.5,16.2,17.0],3.5,28,1,"Very High","Data centres, Logistics","Very Low — Industrial","Zero One Bay",[["Kwun Tong","9% more"],["Sham Shui Po","9% cheaper"]]);
+DD["North Point"]=mkDD(28,[34,33,32,31,30,30,29,29,28,28],-1.8,13.0,[9.5,10.0,10.3,10.6,11.0,11.3,11.6,12.0,12.5,13.0],2.0,35,2,"High","Community, Education","Low — Underrated","K Wah Centre",[["Kwun Tong","14% cheaper"],["Sham Shui Po","29% cheaper"]]);
+DD["Wong Chuk Hang"]=mkDD(32,[42,40,39,38,37,36,35,34,33,32],-2.8,12.0,[8.5,9.0,9.5,10.0,10.3,10.6,10.9,11.2,11.6,12.0],2.5,40,2,"High","Creative, HealthTech","Low — Emerging hub","Exchange Tower",[["Kwun Tong","25% cheaper"],["Sheung Wan","31% more"]]);
+DD["Sha Tin"]=mkDD(18,[24,23,22,22,21,20,20,19,18,18],-3.0,12.5,[9.5,10.0,10.3,10.6,11.0,11.3,11.6,12.0,12.3,12.5],2.5,18,3,"Very High","Deep Tech, AI","Very Low — HKSTP subsidies","HK Science Park",[["Kwun Tong","33% more"],["Kowloon Bay","22% more"]]);
+DD["Tuen Mun"]=mkDD(10,[14,14,13,13,12,12,11,11,10,10],-2.5,15.5,[11.0,11.5,12.0,12.5,13.0,13.5,14.0,14.5,15.0,15.5],3.0,12,0,"Very High","Community","Very Low — Cheapest","Tuen Mun Town Plaza",[["Sha Tin","80% more"],["Kwun Tong","140% more"]]);
+
+function updateD(dn){var d=DD[dn];if(!d)return;document.getElementById("oR").textContent="HK$"+d.r;document.getElementById("oRT").textContent=d.rc+"% QoQ";document.getElementById("oRT").className="text-xs font-medium mt-1 "+(d.rc<0?"text-rose-500":"text-brand-500");document.getElementById("oV").textContent=d.v+"%";document.getElementById("oVT").textContent=(d.vc>=0?"+":"")+d.vc+"% QoQ";document.getElementById("oVT").className="text-xs font-medium mt-1 "+(d.vc>0?"text-rose-500":"text-brand-500");document.getElementById("oD").textContent=d.den;var stx=d.sat>70?"High saturation":d.sat>40?"Moderate":"Low - Opportunity!";document.getElementById("oDS").textContent=stx;document.getElementById("oDS").className="text-xs font-medium mt-1 "+(d.sat>70?"text-rose-500":d.sat>40?"text-yellow-500":"text-brand-500");document.getElementById("oA").textContent=d.aff;document.getElementById("oAN").textContent=d.r>60?"Rent > 75th pct":d.r>30?"Near median":"Below median";
+var q=["Q1 22","Q2 22","Q3 22","Q4 22","Q1 23","Q2 23","Q3 23","Q4 23","Q1 24","Q2 24"],fc={size:9,family:"Inter"};try{if(rCI)rCI.destroy();rCI=new Chart(document.getElementById("rC"),{type:"line",data:{labels:q,datasets:[{data:d.rt,borderColor:"#0f172a",backgroundColor:"#0f172a08",tension:.4,fill:true,pointRadius:0,borderWidth:1.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:fc,maxTicksLimit:5}},y:{grid:{color:"#f1f5f960"},ticks:{font:fc}}}}});if(vCI)vCI.destroy();vCI=new Chart(document.getElementById("vC"),{type:"line",data:{labels:q,datasets:[{data:d.vt,borderColor:"#eab308",backgroundColor:"#eab30808",tension:.4,fill:true,pointRadius:0,borderWidth:1.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:fc,maxTicksLimit:5}},y:{grid:{color:"#f1f5f960"},ticks:{font:fc,callback:function(v){return v+"%";}}}}}});}catch(e){console.error(e);}
+var ti,ba,de,br,bg;if(d.r<30&&d.v>12&&d.sat<40){ti="Opportunity Zone";ba="Highly Recommended";br="border-brand-200";bg="bg-brand-50/30";de=dn+" offers excellent value with available space.";}else if(d.r<45&&d.v>10){ti="Opportunity Zone";ba="Recommended";br="border-brand-200";bg="bg-brand-50/30";de=dn+" combines affordability with available space.";}else if(d.r>55){ti="Premium Location";ba="Premium";br="border-amber-200";bg="bg-amber-50/30";de=dn+" offers visibility at premium cost.";}else{ti="Balanced Market";ba="Balanced";br="border-blue-200";bg="bg-blue-50/30";de=dn+" offers a middle ground.";}
+document.getElementById("vCard").className="rounded-xl border-2 "+br+" "+bg+" p-6";document.getElementById("vTi").textContent=ti;document.getElementById("vBa").textContent=ba;document.getElementById("vDe").textContent=de;document.getElementById("vBf").textContent=d.bf;document.getElementById("vRi").textContent=d.ri;document.getElementById("vTi2").textContent=d.ti;
+var ah="";for(var j=0;j<d.al.length;j++){ah+='<button onclick="document.getElementById(\'distSel\').value=\''+d.al[j][0]+'\';updateD(\''+d.al[j][0]+'\')" class="text-xs font-medium text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50">'+d.al[j][0]+" <span class='text-slate-400'>- "+d.al[j][1]+"</span></button>";}document.getElementById("vAl").innerHTML=ah;}
+
+function buildSB(){var h="";for(var i=0;i<SL.length;i++){var s=SL[i],cl=s==="All"?"sec-on ":"text-slate-600 hover:border-slate-300 ";h+='<button onclick="filterSec(\''+s+'\')" data-s="'+s+'" class="'+cl+'text-xs px-2.5 py-1 rounded-full border border-slate-200 transition-all">'+s+"</button>";}document.getElementById("secBtns").innerHTML=h;}
+function buildYB(){var h="";for(var i=0;i<YR.length;i++){var y=YR[i],cl=y==="All"?"sec-on ":"text-slate-600 hover:border-slate-300 ";h+='<button onclick="filterYr(\''+y+'\')" data-y="'+y+'" class="'+cl+'text-xs px-2.5 py-1 rounded-full border border-slate-200 transition-all">'+y+"</button>";}document.getElementById("yrBtns").innerHTML=h;}
+function buildVB(){var h="";for(var i=0;i<VR.length;i++){var v=VR[i],cl=v==="All"?"sec-on ":"text-slate-600 hover:border-slate-300 ";h+='<button onclick="filterVer(\''+v+'\')" data-v="'+v+'" class="'+cl+'text-xs px-2.5 py-1 rounded-full border border-slate-200 transition-all">'+v+"</button>";}document.getElementById("verBtns").innerHTML=h;}
+function buildDL(){var h="";for(var i=0;i<DL.length;i++){h+='<option value="'+DL[i]+'">'+DL[i]+"</option>";}document.getElementById("distSel").innerHTML=h;document.getElementById("aDist").innerHTML='<option value="">Select</option>'+h;document.getElementById("distFilter").innerHTML='<option value="all">All Districts</option>'+h;}
+
+function initApp(){
+  try{
+    loadApproved();  // Load previously approved companies into SU
+    buildSB();buildYB();buildVB();buildDL();initMap();renderDir();updateD("Central");startLiveUpdates();initChat();
+    checkUrlApprove();  // Auto-approve if URL has ?approve=HASH
+  }catch(e){console.error("Init error:",e);}
+}
+if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){setTimeout(initApp,200);});}else{setTimeout(initApp,200);}
+</script>
+</body>
+</html>
